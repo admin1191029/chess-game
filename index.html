@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لعبة الشطرنج</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #eee;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      margin-bottom: 18px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 20px #e94560aa;
+      color: #e2b96f;
+    }
+
+    #status-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 30px;
+      padding: 10px 28px;
+      font-size: 1.1rem;
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(8px);
+    }
+
+    #turn-indicator {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 2px solid #aaa;
+      transition: background 0.3s;
+    }
+
+    #turn-text { font-weight: bold; }
+
+    #game-container {
+      display: flex;
+      gap: 28px;
+      align-items: flex-start;
+    }
+
+    #board-wrapper {
+      box-shadow: 0 8px 40px #000a, 0 0 0 6px #e2b96f55;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, 72px);
+      grid-template-rows: repeat(8, 72px);
+      border: 3px solid #e2b96f;
+    }
+
+    .cell {
+      width: 72px; height: 72px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.8rem;
+      cursor: pointer;
+      position: relative;
+      transition: filter 0.15s;
+      user-select: none;
+    }
+
+    .cell.light { background: #f0d9b5; }
+    .cell.dark  { background: #b58863; }
+
+    .cell.selected {
+      background: #f6f669 !important;
+      box-shadow: inset 0 0 0 4px #baca2b;
+    }
+
+    .cell.valid-move::after {
+      content: '';
+      position: absolute;
+      width: 28px; height: 28px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 50%;
+    }
+
+    .cell.valid-capture {
+      box-shadow: inset 0 0 0 5px rgba(0,0,0,0.3);
+    }
+
+    .cell.check-king {
+      background: #e74c3c !important;
+    }
+
+    .cell:hover { filter: brightness(1.12); }
+
+    .piece { z-index: 1; text-shadow: 1px 2px 4px #0006; }
+
+    /* Sidebar */
+    #sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 180px;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 16px;
+      backdrop-filter: blur(8px);
+    }
+
+    .panel h3 {
+      font-size: 0.9rem;
+      color: #e2b96f;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    #captured-white, #captured-black {
+      font-size: 1.4rem;
+      min-height: 30px;
+      letter-spacing: 2px;
+      text-align: center;
+    }
+
+    #move-history {
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      color: #ccc;
+      line-height: 1.8;
+    }
+
+    #move-history::-webkit-scrollbar { width: 4px; }
+    #move-history::-webkit-scrollbar-track { background: transparent; }
+    #move-history::-webkit-scrollbar-thumb { background: #e2b96f55; border-radius: 2px; }
+
+    .move-entry { padding: 2px 4px; border-radius: 4px; }
+    .move-entry:nth-child(odd) { background: rgba(255,255,255,0.04); }
+
+    #btn-new {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #e2b96f, #c9954a);
+      color: #1a1a2e;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: 0 4px 15px #e2b96f44;
+    }
+
+    #btn-new:hover { transform: translateY(-2px); box-shadow: 0 6px 20px #e2b96f66; }
+    #btn-new:active { transform: translateY(0); }
+
+    #message-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    #message-overlay.show { display: flex; }
+
+    #message-box {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      border: 2px solid #e2b96f;
+      border-radius: 20px;
+      padding: 40px 60px;
+      text-align: center;
+      box-shadow: 0 0 60px #e2b96f44;
+    }
+
+    #message-box h2 { font-size: 2rem; color: #e2b96f; margin-bottom: 12px; }
+    #message-box p  { color: #ccc; margin-bottom: 24px; font-size: 1.1rem; }
+
+    #msg-close {
+      padding: 10px 32px;
+      border: none; border-radius: 10px;
+      background: #e2b96f; color: #1a1a2e;
+      font-size: 1rem; font-weight: bold; cursor: pointer;
+    }
+
+    /* coord labels */
+    #coord-wrapper { position: relative; }
+    .coord-col, .coord-row {
+      position: absolute;
+      font-size: 0.65rem;
+      font-weight: bold;
+      color: #b58863;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<h1>♟ Chess</h1>
+
+<div id="status-bar">
+  <div id="turn-indicator"></div>
+  <span id="turn-text">دور الأبيض</span>
+</div>
+
+<div id="game-container">
+  <div id="sidebar">
+    <div class="panel">
+      <h3>⚫ القطع المأخوذة</h3>
+      <div id="captured-black"></div>
+    </div>
+    <div class="panel">
+      <h3>⚪ القطع المأخوذة</h3>
+      <div id="captured-white"></div>
+    </div>
+    <div class="panel">
+      <h3>سجل الحركات</h3>
+      <div id="move-history"></div>
+    </div>
+    <button id="btn-new">🔄 لعبة جديدة</button>
+  </div>
+
+  <div id="board-wrapper">
+    <div id="board"></div>
+  </div>
+</div>
+
+<div id="message-overlay">
+  <div id="message-box">
+    <h2 id="msg-title"></h2>
+    <p id="msg-body"></p>
+    <button id="msg-close">العب مجدداً</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// Chess Engine
+// ============================================================
+
+const PIECES = {
+  wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+  bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟'
+};
+
+const PIECE_VALUES = { K:0, Q:9, R:5, B:3, N:3, P:1 };
+
+function initialBoard() {
+  const b = Array(8).fill(null).map(() => Array(8).fill(null));
+  const back = ['R','N','B','Q','K','B','N','R'];
+  for (let c = 0; c < 8; c++) {
+    b[0][c] = 'b' + back[c];
+    b[1][c] = 'bP';
+    b[6][c] = 'wP';
+    b[7][c] = 'w' + back[c];
+  }
+  return b;
+}
+
+let board, turn, selected, validMoves, capturedWhite, capturedBlack, moveHistory;
+let enPassantTarget, castlingRights, moveCount;
+
+function initGame() {
+  board = initialBoard();
+  turn = 'w';
+  selected = null;
+  validMoves = [];
+  capturedWhite = [];
+  capturedBlack = [];
+  moveHistory = [];
+  enPassantTarget = null;
+  castlingRights = { wK: true, wR_k: true, wR_q: true, bK: true, bR_k: true, bR_q: true };
+  moveCount = 1;
+  renderBoard();
+  updateUI();
+}
+
+// ---- Rendering ----
+function renderBoard() {
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+      cell.dataset.r = r; cell.dataset.c = c;
+
+      const piece = board[r][c];
+      if (piece) {
+        const span = document.createElement('span');
+        span.className = 'piece';
+        span.textContent = PIECES[piece];
+        cell.appendChild(span);
+      }
+
+      if (selected && selected[0] === r && selected[1] === c) cell.classList.add('selected');
+
+      const isValid = validMoves.some(m => m[0] === r && m[1] === c);
+      if (isValid) {
+        if (board[r][c] && board[r][c][0] !== turn) cell.classList.add('valid-capture');
+        else cell.classList.add('valid-move');
+      }
+
+      // Highlight king in check
+      if (isInCheck(turn, board)) {
+        const kingPos = findKing(turn, board);
+        if (kingPos && kingPos[0] === r && kingPos[1] === c) cell.classList.add('check-king');
+      }
+
+      cell.addEventListener('click', onCellClick);
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function updateUI() {
+  const ind = document.getElementById('turn-indicator');
+  const txt = document.getElementById('turn-text');
+  ind.style.background = turn === 'w' ? '#fff' : '#222';
+  ind.style.borderColor = turn === 'w' ? '#aaa' : '#fff';
+  txt.textContent = turn === 'w' ? 'دور الأبيض' : 'دور الأسود';
+
+  document.getElementById('captured-white').textContent =
+    capturedWhite.map(p => PIECES[p]).join('');
+  document.getElementById('captured-black').textContent =
+    capturedBlack.map(p => PIECES[p]).join('');
+
+  const hist = document.getElementById('move-history');
+  hist.innerHTML = moveHistory.map((m, i) =>
+    `<div class="move-entry">${Math.ceil((i+1)/2)}${i%2===0?'.':'...'} ${m}</div>`
+  ).join('');
+  hist.scrollTop = hist.scrollHeight;
+}
+
+// ---- Click Handler ----
+function onCellClick(e) {
+  const r = +e.currentTarget.dataset.r;
+  const c = +e.currentTarget.dataset.c;
+
+  if (selected) {
+    const move = validMoves.find(m => m[0] === r && m[1] === c);
+    if (move) {
+      applyMove(selected[0], selected[1], r, c, move[2]);
+      selected = null; validMoves = [];
+      renderBoard(); updateUI();
+      checkEndGame();
+      return;
+    }
+    selected = null; validMoves = [];
+  }
+
+  const piece = board[r][c];
+  if (piece && piece[0] === turn) {
+    selected = [r, c];
+    validMoves = getLegalMoves(r, c, board, enPassantTarget, castlingRights);
+  }
+  renderBoard(); updateUI();
+}
+
+// ---- Move Application ----
+function applyMove(r1, c1, r2, c2, flag) {
+  const piece = board[r1][c1];
+  const captured = board[r2][c2];
+  const notation = moveNotation(piece, r1, c1, r2, c2, captured, flag);
+
+  // En passant capture
+  if (flag === 'ep') {
+    const dir = turn === 'w' ? 1 : -1;
+    const capPiece = board[r2 + dir][c2];
+    if (capPiece) (turn === 'w' ? capturedBlack : capturedWhite).push(capPiece);
+    board[r2 + dir][c2] = null;
+  }
+
+  // Castling
+  if (flag === 'castle-k') {
+    board[r1][r1 === 7 ? 5 : 5] = turn + 'R';
+    board[r1][r1 === 7 ? 7 : 7] = null;
+  }
+  if (flag === 'castle-q') {
+    board[r1][3] = turn + 'R';
+    board[r1][0] = null;
+  }
+
+  if (captured && flag !== 'ep') (turn === 'w' ? capturedBlack : capturedWhite).push(captured);
+  board[r2][c2] = piece;
+  board[r1][c1] = null;
+
+  // Promotion
+  if (flag === 'promo') board[r2][c2] = turn + 'Q';
+
+  // Update en passant
+  enPassantTarget = null;
+  if (piece[1] === 'P' && Math.abs(r2 - r1) === 2)
+    enPassantTarget = [(r1 + r2) / 2, c2];
+
+  // Update castling rights
+  if (piece === 'wK') { castlingRights.wK = false; }
+  if (piece === 'bK') { castlingRights.bK = false; }
+  if (piece === 'wR' && c1 === 7) castlingRights.wR_k = false;
+  if (piece === 'wR' && c1 === 0) castlingRights.wR_q = false;
+  if (piece === 'bR' && c1 === 7) castlingRights.bR_k = false;
+  if (piece === 'bR' && c1 === 0) castlingRights.bR_q = false;
+
+  moveHistory.push(notation);
+  turn = turn === 'w' ? 'b' : 'w';
+}
+
+function moveNotation(piece, r1, c1, r2, c2, captured, flag) {
+  const cols = 'abcdefgh';
+  const from = cols[c1] + (8 - r1);
+  const to = cols[c2] + (8 - r2);
+  const sym = PIECES[piece];
+  if (flag === 'castle-k') return '0-0';
+  if (flag === 'castle-q') return '0-0-0';
+  return sym + from + (captured || flag === 'ep' ? '×' : '-') + to + (flag === 'promo' ? '=♕' : '');
+}
+
+// ---- Move Generation ----
+function getLegalMoves(r, c, bd, ep, cr) {
+  const pseudo = getPseudoMoves(r, c, bd, ep, cr);
+  return pseudo.filter(([tr, tc, flag]) => {
+    const copy = deepCopy(bd);
+    applyMoveToBoard(copy, r, c, tr, tc, flag, bd[r][c][0]);
+    return !isInCheck(bd[r][c][0], copy);
+  });
+}
+
+function applyMoveToBoard(bd, r1, c1, r2, c2, flag, color) {
+  const piece = bd[r1][c1];
+  if (flag === 'ep') {
+    const dir = color === 'w' ? 1 : -1;
+    bd[r2 + dir][c2] = null;
+  }
+  if (flag === 'castle-k') { bd[r1][5] = color + 'R'; bd[r1][7] = null; }
+  if (flag === 'castle-q') { bd[r1][3] = color + 'R'; bd[r1][0] = null; }
+  bd[r2][c2] = flag === 'promo' ? color + 'Q' : piece;
+  bd[r1][c1] = null;
+}
+
+function getPseudoMoves(r, c, bd, ep, cr) {
+  const piece = bd[r][c];
+  if (!piece) return [];
+  const color = piece[0];
+  const type  = piece[1];
+  const moves = [];
+
+  const add = (tr, tc, flag) => { if (inBounds(tr, tc)) moves.push([tr, tc, flag || null]); };
+  const canCapture = (tr, tc) => inBounds(tr, tc) && (!bd[tr][tc] || bd[tr][tc][0] !== color);
+  const empty = (tr, tc) => inBounds(tr, tc) && !bd[tr][tc];
+
+  if (type === 'P') {
+    const dir = color === 'w' ? -1 : 1;
+    const start = color === 'w' ? 6 : 1;
+    const promoRow = color === 'w' ? 0 : 7;
+
+    if (empty(r + dir, c)) {
+      add(r + dir, c, r + dir === promoRow ? 'promo' : null);
+      if (r === start && empty(r + 2 * dir, c)) add(r + 2 * dir, c);
+    }
+    for (const dc of [-1, 1]) {
+      if (inBounds(r + dir, c + dc)) {
+        if (bd[r + dir][c + dc] && bd[r + dir][c + dc][0] !== color)
+          add(r + dir, c + dc, r + dir === promoRow ? 'promo' : null);
+        if (ep && ep[0] === r + dir && ep[1] === c + dc) add(r + dir, c + dc, 'ep');
+      }
+    }
+  }
+
+  if (type === 'N') {
+    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])
+      if (canCapture(r+dr, c+dc)) add(r+dr, c+dc);
+  }
+
+  if (type === 'K') {
+    for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])
+      if (canCapture(r+dr, c+dc)) add(r+dr, c+dc);
+    // Castling
+    if (color === 'w' && cr.wK && r === 7) {
+      if (cr.wR_k && !bd[7][5] && !bd[7][6] && !isSquareAttacked(7,4,'w',bd) && !isSquareAttacked(7,5,'w',bd) && !isSquareAttacked(7,6,'w',bd))
+        add(7, 6, 'castle-k');
+      if (cr.wR_q && !bd[7][3] && !bd[7][2] && !bd[7][1] && !isSquareAttacked(7,4,'w',bd) && !isSquareAttacked(7,3,'w',bd) && !isSquareAttacked(7,2,'w',bd))
+        add(7, 2, 'castle-q');
+    }
+    if (color === 'b' && cr.bK && r === 0) {
+      if (cr.bR_k && !bd[0][5] && !bd[0][6] && !isSquareAttacked(0,4,'b',bd) && !isSquareAttacked(0,5,'b',bd) && !isSquareAttacked(0,6,'b',bd))
+        add(0, 6, 'castle-k');
+      if (cr.bR_q && !bd[0][3] && !bd[0][2] && !bd[0][1] && !isSquareAttacked(0,4,'b',bd) && !isSquareAttacked(0,3,'b',bd) && !isSquareAttacked(0,2,'b',bd))
+        add(0, 2, 'castle-q');
+    }
+  }
+
+  const slide = (dirs) => {
+    for (const [dr, dc] of dirs) {
+      let tr = r + dr, tc = c + dc;
+      while (inBounds(tr, tc)) {
+        if (bd[tr][tc]) { if (bd[tr][tc][0] !== color) add(tr, tc); break; }
+        add(tr, tc); tr += dr; tc += dc;
+      }
+    }
+  };
+
+  if (type === 'R') slide([[-1,0],[1,0],[0,-1],[0,1]]);
+  if (type === 'B') slide([[-1,-1],[-1,1],[1,-1],[1,1]]);
+  if (type === 'Q') slide([[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]);
+
+  return moves;
+}
+
+function isInCheck(color, bd) {
+  const king = findKing(color, bd);
+  if (!king) return false;
+  return isSquareAttacked(king[0], king[1], color, bd);
+}
+
+function isSquareAttacked(r, c, color, bd) {
+  const opp = color === 'w' ? 'b' : 'w';
+  for (let rr = 0; rr < 8; rr++)
+    for (let cc = 0; cc < 8; cc++) {
+      const p = bd[rr][cc];
+      if (!p || p[0] !== opp) continue;
+      const pseudo = getPseudoMoves(rr, cc, bd, null, { wK:false, bK:false, wR_k:false, wR_q:false, bR_k:false, bR_q:false });
+      if (pseudo.some(m => m[0] === r && m[1] === c)) return true;
+    }
+  return false;
+}
+
+function findKing(color, bd) {
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++)
+      if (bd[r][c] === color + 'K') return [r, c];
+  return null;
+}
+
+function hasAnyLegalMove(color) {
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (p && p[0] === color)
+        if (getLegalMoves(r, c, board, enPassantTarget, castlingRights).length > 0) return true;
+    }
+  return false;
+}
+
+function checkEndGame() {
+  const inCheck = isInCheck(turn, board);
+  const anyMove = hasAnyLegalMove(turn);
+  if (!anyMove) {
+    const titleEl = document.getElementById('msg-title');
+    const bodyEl  = document.getElementById('msg-body');
+    if (inCheck) {
+      titleEl.textContent = (turn === 'b' ? '⚪ الأبيض' : '⚫ الأسود') + ' يفوز!';
+      bodyEl.textContent = 'كش ملك! انتهت اللعبة.';
+    } else {
+      titleEl.textContent = 'تعادل!';
+      bodyEl.textContent = 'لا توجد حركات ممكنة — رهان.';
+    }
+    setTimeout(() => document.getElementById('message-overlay').classList.add('show'), 400);
+  }
+}
+
+function deepCopy(bd) { return bd.map(r => [...r]); }
+function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+// ---- Event Listeners ----
+document.getElementById('btn-new').addEventListener('click', () => {
+  document.getElementById('message-overlay').classList.remove('show');
+  initGame();
+});
+document.getElementById('msg-close').addEventListener('click', () => {
+  document.getElementById('message-overlay').classList.remove('show');
+  initGame();
+});
+
+// ---- Start ----
+initGame();
+</script>
+</body>
+</html>
